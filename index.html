@@ -1,0 +1,498 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#111713">
+<title>Murph Tracker AI</title>
+<style>
+:root{--bg:#101511;--panel:#1b241e;--panel2:#263229;--green:#b5f36b;--green2:#6da83d;--text:#f3f7f1;--muted:#aab6aa;--red:#ff7777;--line:#344238}
+*{box-sizing:border-box} body{margin:0;background:var(--bg);color:var(--text);font-family:system-ui,-apple-system,Segoe UI,Roboto,Arial,sans-serif}
+.app{max-width:760px;margin:auto;padding:10px 10px 24px}
+header{display:flex;align-items:center;justify-content:space-between;gap:12px;margin:4px 0 16px}
+.brand{font-weight:900;letter-spacing:1.5px;font-size:19px}.sub{color:var(--muted);font-size:11px;letter-spacing:1px;margin-top:2px}
+.pill{border:1px solid var(--line);border-radius:99px;padding:7px 10px;color:var(--muted);font-size:11px}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:15px;padding:11px;margin:8px 0}
+h2{font-size:13px;letter-spacing:1px;color:var(--muted);margin:0 0 12px}
+select,button{font:inherit} select{background:#101811;color:var(--text);border:1px solid var(--line);border-radius:11px;padding:12px;width:100%;min-width:0}
+.row{display:flex;gap:10px;align-items:center}.row>*{flex:1}
+button{border:0;border-radius:14px;padding:16px 14px;font-weight:900;cursor:pointer;color:#101710;background:var(--green);min-height:58px;touch-action:manipulation;-webkit-tap-highlight-color:transparent}
+button.secondary{background:var(--panel2);color:var(--text);border:1px solid var(--line)}
+.batchBtn{min-height:76px;font-size:21px;padding:14px 6px;flex:1;box-shadow:0 2px 0 rgba(0,0,0,.18)}
+@media(max-width:420px){
+ .app{padding:7px 8px 18px}
+ header{margin:2px 0 8px}
+ .brand{font-size:16px}
+ .card{padding:10px;margin:7px 0;border-radius:13px}
+ .batchBtn{min-height:72px;font-size:18px}
+ .big{font-size:32px}
+ .cameraWrap{aspect-ratio:16/10}
+}
+button.danger{background:#57282a;color:#ffe6e6}button:disabled{opacity:.4;cursor:not-allowed}
+.big{font-size:38px;font-weight:900;text-align:center;line-height:1.1;font-variant-numeric:tabular-nums}
+.center{text-align:center}.muted{color:var(--muted)}.small{font-size:12px}
+.progress{height:9px;background:#354138;border-radius:99px;overflow:hidden;margin:12px 0 5px}.bar{height:100%;width:0;background:var(--green);transition:width .2s}
+.exercise{display:flex;justify-content:space-between;align-items:center;gap:10px;margin-bottom:7px;padding:7px 8px;border-radius:10px;transition:opacity .15s,background .15s,border-color .15s}
+.exercise strong{font-size:13px}.count{font-size:12px;color:var(--muted);font-variant-numeric:tabular-nums}
+.exercise.active{background:#304324;border:1px solid var(--green);box-shadow:inset 3px 0 0 var(--green)}
+.exercise.active strong{color:var(--green);font-size:14px}
+.exercise.done{opacity:.58}
+.exercise.upcoming{opacity:.48}
+.exercise.active .count{color:#e7ffd1;font-weight:800}
+.batchBtn:active{transform:scale(.98)}
+.cameraWrap{position:relative;background:#070a08;border-radius:14px;overflow:hidden;aspect-ratio:4/3}
+video,canvas{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;transform:scaleX(-1)}
+.cameraPlaceholder{position:absolute;inset:0;display:grid;place-items:center;text-align:center;padding:20px;color:var(--muted);font-size:13px}
+.status{padding:10px;border-radius:10px;background:#111a13;color:var(--muted);font-size:12px;margin-top:10px;border:1px solid transparent}
+.status.ok{color:#e7ffd1;background:#22321b;border-color:#5f8f35}
+.status.warn{color:#ffd5d5;background:#351b1c;border-color:#7d393c}
+.bannerDone{margin-top:10px;padding:10px 12px;border-radius:12px;background:#273b1d;border:1px solid var(--green);color:#e9ffd4;font-size:12px;font-weight:700;text-align:center}
+.timer{font-size:30px;font-weight:900;font-variant-numeric:tabular-nums}
+.hidden{display:none!important}
+footer{color:var(--muted);font-size:11px;line-height:1.5;text-align:center;margin:18px 8px}
+@media(min-width:600px){.app{padding:24px}.grid2{display:grid;grid-template-columns:1fr 1fr;gap:12px}.grid2 .card{margin:0}}
+</style>
+</head>
+<body>
+<div class="app">
+<header>
+  <div><div class="brand">MURPH TRACKER <span style="color:var(--green)">AI</span></div><div class="sub">HERO WOD • CONTROLE DE REPETIÇÕES</div></div>
+  <div class="pill" id="screenStatus">TELA ATIVA: NÃO</div>
+</header>
+
+<section class="card">
+  <h2>CONFIGURAÇÃO DO TREINO</h2>
+  <div class="row">
+    <label class="small muted">Modo de contagem
+      <select id="countMode"><option value="assistido">IA</option><option value="manual">Manual (botões)</option></select>
+    </label>
+    <label class="small muted" id="cameraConfig">Câmera
+      <select id="cameraFacing"><option value="environment">Traseira</option><option value="user">Frontal</option></select>
+    </label>
+  </div>
+  <label class="small muted" style="display:block;margin-top:10px">Formato do treino
+    <select id="format"><option value="part">Particionado: 20 rounds de 5 / 10 / 15</option><option value="direto">Direto: 100 / 200 / 300</option></select>
+  </label>
+  <div class="row" style="margin-top:10px">
+    <button id="startBtn">INICIAR TREINO</button>
+    <button class="secondary" id="wakeBtn">MANTER TELA LIGADA</button>
+  </div>
+</section>
+
+<section class="card">
+  <div class="row" style="align-items:flex-start">
+    <div><h2>CRONÔMETRO</h2><div class="timer" id="timer">00:00:00</div></div>
+    <div style="text-align:right"><h2>PROGRESSO</h2><div class="big" style="font-size:27px" id="percent">0%</div></div>
+  </div>
+  <div class="progress"><div class="bar" id="overallBar"></div></div>
+  <div class="small muted center" id="overallText">0 de 600 repetições • corridas pendentes</div>
+</section>
+
+<div class="grid2">
+<section class="card">
+  <h2>ETAPAS DO MURPH</h2>
+  <div class="exercise"><strong>Corrida inicial — 1 milha</strong><span class="count" id="run1State">PENDENTE</span></div>
+  <button class="secondary" style="width:100%;margin-bottom:14px" id="run1Btn">MARCAR CORRIDA INICIAL</button>
+  <div class="exercise" id="pullStage"><strong>Pull-ups</strong><span class="count" id="pullCount">0 / 100</span></div>
+  <div class="progress"><div class="bar" id="pullBar"></div></div>
+  <div class="exercise" id="pushStage"><strong>Push-ups</strong><span class="count" id="pushCount">0 / 200</span></div>
+  <div class="progress"><div class="bar" id="pushBar"></div></div>
+  <div class="exercise" id="squatStage"><strong>Squats</strong><span class="count" id="squatCount">0 / 300</span></div>
+  <div class="progress"><div class="bar" id="squatBar"></div></div>
+  <div class="bannerDone hidden" id="pushDoneBanner">PUSH-UPS CONCLUÍDOS (200 / 200)! Próxima etapa: Squats.</div>
+  <div class="exercise upcoming" id="run2Stage" style="margin-top:10px"><strong>Corrida final — 1 milha</strong><span class="count" id="run2State">BLOQUEADA</span></div>
+  <button class="secondary" style="width:100%" id="run2Btn" disabled>MARCAR CORRIDA FINAL</button>
+</section>
+
+<section class="card" id="visionPanel">
+  <h2>VISÃO COMPUTACIONAL</h2>
+  <div class="cameraWrap">
+    <video id="video" autoplay playsinline muted></video>
+    <canvas id="overlay"></canvas>
+    <div class="cameraPlaceholder" id="cameraPlaceholder">Ative a câmera para iniciar a contagem automática.<br><br>Posicione o celular de modo que o corpo inteiro ou as articulações necessárias fiquem visíveis.</div>
+  </div>
+  <div class="row" style="margin-top:10px">
+    <label class="small muted">Exercício analisado
+      <select id="exercise">
+        <option value="pull">Pull-ups</option><option value="push">Push-ups</option><option value="squat">Squats</option>
+      </select>
+    </label>
+    <button class="secondary" id="cameraBtn">ATIVAR CÂMERA</button>
+  </div>
+</section>
+</div>
+
+<section class="card" id="manualPanel">
+  <h2>CONTROLE MANUAL / CORREÇÃO</h2>
+  <div id="roundControls">
+    <div class="center" style="font-weight:900;font-size:20px" id="roundLabel">ROUND 1 / 20</div>
+    <div class="small muted center" style="margin:4px 0 10px" id="roundDetail"></div>
+    <button id="roundBtn" class="batchBtn" style="width:100%">+1 ROUND</button>
+    <button id="segmentBtn" class="secondary" style="width:100%;margin-top:8px"></button>
+  </div>
+  <div id="batchControls">
+    <div class="small muted" style="margin:2px 0 10px">REGISTRAR NO EXERCÍCIO ATUAL</div>
+    <div class="row">
+      <button class="secondary batchBtn" data-amount="5">+5 REPS</button>
+      <button class="secondary batchBtn" data-amount="10">+10 REPS</button>
+      <button class="secondary batchBtn" data-amount="20">+20 REPS</button>
+    </div>
+  </div>
+  <button id="undoBtn" class="danger" style="width:100%;margin-top:10px" disabled>DESFAZER ÚLTIMO REGISTRO</button>
+  <div class="status" id="aiStatus" role="status"></div>
+</section>
+
+<section class="card">
+  <h2>FINALIZAÇÃO</h2>
+  <div class="small muted" id="finishMessage">Complete as duas corridas e as 600 repetições para liberar a finalização.</div>
+  <button id="finishBtn" disabled style="width:100%;margin-top:12px">FINALIZAR WOD</button>
+  <button id="resetBtn" class="secondary" style="width:100%;margin-top:8px">ZERAR TREINO</button>
+  <div class="center" id="result" style="margin-top:12px;font-weight:800"></div>
+  <div id="exerciseResults" class="hidden" style="margin-top:14px">
+    <div id="roundResults"></div>
+    <div id="directResults">
+    <h2>TEMPO POR EXERCÍCIO</h2>
+    <div class="exercise"><strong>Pull-ups</strong><span class="count" id="pullTime">--:--</span></div>
+    <div class="exercise"><strong>Push-ups</strong><span class="count" id="pushTime">--:--</span></div>
+    <div class="exercise"><strong>Squats</strong><span class="count" id="squatTime">--:--</span></div>
+    </div>
+    <h2 style="margin-top:12px">CORRIDAS</h2>
+    <div class="exercise"><strong>Corrida inicial — 1 milha</strong><span class="count" id="run1Time">--:--</span></div>
+    <div class="exercise"><strong>Corrida final — 1 milha</strong><span class="count" id="run2Time">--:--</span></div>
+  </div>
+</section>
+<footer>Protótipo funcional. A câmera utiliza MediaPipe Pose no navegador. A detecção é experimental e pode falhar conforme ângulo, iluminação, roupa, equipamento e enquadramento. A câmera não envia gravações para um servidor deste site.</footer>
+</div>
+
+<script type="module">
+const $=id=>document.getElementById(id);
+const KEY="murphTrackerState";
+const fresh=()=>({version:2,format:"part",countMode:"assistido",pull:0,push:0,squat:0,run1:false,run2:false,started:false,finished:false,startedAt:0,elapsed:0,history:[],stageMark:0,exerciseTimes:{pull:null,push:null,squat:null},roundTimes:[],runStartedAt:{run1:0,run2:0},runTimes:{run1:null,run2:null}});
+const state=fresh();
+let timerId=null,wakeLock=null;
+const targets={pull:100,push:200,squat:300},quota={pull:5,push:10,squat:15},keys=["pull","push","squat"];
+let stream=null,pose=null,detecting=false,lastVideoTime=-1,lastCandidateAt=0,lastWarnAt=0,poseBusy=false;
+let flags;
+const resetFlags=()=>{flags={pullBent:false,pullChin:false,pushLow:false,squatDown:false,squatDeep:false}};
+resetFlags();
+const names={pull:"Pull-ups",push:"Push-ups",squat:"Squats"};
+const total=()=>state.pull+state.push+state.squat;
+const selected=()=>$("exercise").value;
+const partitioned=()=>state.format==="part";
+const roundsDone=()=>Math.min(...keys.map(k=>Math.floor(state[k]/quota[k])));
+const goal=k=>partitioned()?Math.min(targets[k],(roundsDone()+1)*quota[k]):targets[k];
+function setStatus(msg,type=""){
+ const el=$("aiStatus");
+ el.textContent=msg;
+ el.classList.remove("ok","warn");
+ if(type)el.classList.add(type);
+}
+function fmt(ms){let s=Math.floor(ms/1000),h=Math.floor(s/3600),m=Math.floor(s%3600/60),sec=s%60;return [h,m,sec].map(v=>String(v).padStart(2,"0")).join(":")}
+function fmtSegment(ms){let s=Math.max(0,Math.floor(ms/1000)),m=Math.floor(s/60),sec=s%60;return (m>99?String(Math.floor(m/60)).padStart(2,"0")+":"+String(m%60).padStart(2,"0"):String(m).padStart(2,"0"))+":"+String(sec).padStart(2,"0")}
+function currentExercise(){
+ return keys.find(k=>state[k]<goal(k))||null;
+}
+function update(){
+ $("pullCount").textContent=`${state.pull} / 100`; $("pushCount").textContent=`${state.push} / 200`; $("squatCount").textContent=`${state.squat} / 300`;
+ ["pull","push","squat"].forEach(k=>$(k+"Bar").style.width=Math.min(100,state[k]/targets[k]*100)+"%");
+ const pushDone=state.push>=targets.push;
+ $("pushDoneBanner").classList.toggle("hidden",!pushDone||partitioned());
+ const active=currentExercise();
+ ["pull","push","squat"].forEach(k=>{
+  const el=$(k+"Stage");
+  el.classList.toggle("active",k===active);
+  el.classList.toggle("done",state[k]>=targets[k]);
+  el.classList.toggle("upcoming",state[k]===0&&k!==active);
+ });
+ $("run2Stage").classList.toggle("active",!active&&state.run1&&!state.run2);
+ $("run2Stage").classList.toggle("done",state.run2);
+ $("run2Stage").classList.toggle("upcoming",!!active||!state.run1);
+ if(active)$("exercise").value=active;
+ const p=Math.round(total()/600*100);$("percent").textContent=p+"%";$("overallBar").style.width=p+"%";
+ $("overallText").textContent=`${total()} de 600 repetições • corridas ${state.run1&&state.run2?"concluídas":"pendentes"}`;
+ $("run1State").textContent=state.run1?"CONCLUÍDA":(state.runStartedAt.run1?"EM ANDAMENTO":"PENDENTE");
+ $("run2State").textContent=state.run2?"CONCLUÍDA":(state.runStartedAt.run2?"EM ANDAMENTO":(active||!state.run1?"BLOQUEADA":"LIBERADA"));
+ $("run1Btn").textContent=state.run1?"CORRIDA INICIAL CONCLUÍDA":(state.runStartedAt.run1?"FINALIZAR CORRIDA INICIAL":"INICIAR CORRIDA INICIAL");
+ $("run2Btn").textContent=state.run2?"CORRIDA FINAL CONCLUÍDA":(state.runStartedAt.run2?"FINALIZAR CORRIDA FINAL":"INICIAR CORRIDA FINAL");
+ $("run1Btn").disabled=state.run1||state.finished;
+ $("run2Btn").disabled=!(state.run1&&total()===600)||state.run2;
+ const done=state.run1&&state.run2&&total()===600;
+ $("finishBtn").disabled=!done||state.finished;
+ $("finishMessage").textContent=done?"Todas as etapas foram concluídas. Você pode finalizar o WOD.":"Complete as duas corridas e as 600 repetições para liberar a finalização.";
+ $("timer").textContent=fmt(state.elapsed+(state.started&&!state.finished?Date.now()-state.startedAt:0));
+ const part=partitioned(),r=roundsDone();
+ $("roundControls").classList.toggle("hidden",!part);
+ $("batchControls").classList.toggle("hidden",part);
+ $("roundLabel").textContent=r>=20?"20 ROUNDS CONCLUÍDOS":`ROUND ${r+1} / 20`;
+ $("roundDetail").textContent=r>=20?"":keys.map(k=>`${names[k]} ${state[k]-r*quota[k]>quota[k]?quota[k]:state[k]-r*quota[k]}/${quota[k]}`).join(" • ");
+ $("roundBtn").disabled=!active||state.finished;
+ $("segmentBtn").disabled=!active||state.finished;
+ $("segmentBtn").textContent=active?`SÓ ${names[active].toUpperCase()} (+${goal(active)-state[active]})`:"CONCLUÍDO";
+ document.querySelectorAll("[data-amount]").forEach(b=>b.disabled=!active||state.finished);
+ $("undoBtn").disabled=!state.history.length||state.finished;
+ $("format").value=state.format;
+ $("format").disabled=total()>0||state.finished;
+}
+function snapshot(){
+ const {history,...rest}=state;
+ const {pull,push,squat,run1,run2,stageMark,exerciseTimes,roundTimes,runStartedAt,runTimes}=rest;
+ return JSON.parse(JSON.stringify({pull,push,squat,run1,run2,stageMark,exerciseTimes,roundTimes,runStartedAt,runTimes}));
+}
+function remember(){state.history.push(snapshot());if(state.history.length>700)state.history.shift()}
+// Soma repetições ({pull,push,squat}) como um único registro, que pode ser desfeito
+function record(amounts){
+ if(state.finished)return;
+ startTimer();
+ remember();
+ const now=Date.now(),before=roundsDone();
+ keys.forEach(k=>{
+  const was=state[k];
+  state[k]=Math.min(targets[k],state[k]+(amounts[k]||0));
+  if(!partitioned()&&was<targets[k]&&state[k]===targets[k]){
+   state.exerciseTimes[k]=now-state.stageMark;
+   state.stageMark=now;
+  }
+ });
+ const after=roundsDone();
+ if(partitioned()&&after>before){
+  state.roundTimes.push(now-state.stageMark);
+  state.stageMark=now;
+  setStatus(`Round ${after} concluído em ${fmtSegment(state.roundTimes.at(-1))}.`,"ok");
+ }else{
+  const next=currentExercise();
+  const added=keys.filter(k=>amounts[k]).map(k=>`+${amounts[k]} ${names[k]}`).join(", ");
+  setStatus(`${added}.${next?" Agora: "+names[next]+".":" Repetições concluídas. Falta a corrida final."}`,"ok");
+ }
+ update();save();
+}
+function save(){try{localStorage.setItem(KEY,JSON.stringify(state))}catch(e){}}
+function startTimer(){
+ if(state.finished)return;
+ if(!state.started){state.started=true;state.startedAt=Date.now();state.stageMark=state.startedAt}
+ if(!timerId)timerId=setInterval(update,500);
+ save();
+}
+function stopTimer(){clearInterval(timerId);timerId=null}
+function startRun1(){
+ remember();
+ state.runStartedAt.run1=Date.now();
+ setStatus("Corrida inicial em andamento. Ao concluir a milha, toque em FINALIZAR CORRIDA INICIAL.");
+}
+$("startBtn").onclick=()=>{
+ if(state.finished)return;
+ startTimer();
+ if(!state.run1&&!state.runStartedAt.run1&&total()===0)startRun1();
+ else setStatus("Treino em andamento.");
+ update();save();
+};
+document.querySelectorAll("[data-amount]").forEach(btn=>{
+ btn.addEventListener("click",()=>{
+  const k=currentExercise();
+  if(k)record({[k]:Math.min(Number(btn.dataset.amount),targets[k]-state[k])});
+ });
+});
+$("roundBtn").onclick=()=>{
+ if(!currentExercise())return;
+ const amounts={};
+ keys.forEach(k=>{const n=goal(k)-state[k];if(n>0)amounts[k]=n});
+ record(amounts);
+};
+$("segmentBtn").onclick=()=>{const k=currentExercise();if(k)record({[k]:goal(k)-state[k]})};
+$("undoBtn").onclick=()=>{
+ if(state.finished||!state.history.length)return;
+ Object.assign(state,state.history.pop());
+ resetFlags();
+ setStatus("Último registro desfeito.");
+ update();save();
+};
+$("run1Btn").onclick=()=>{
+ if(state.run1||state.finished)return;
+ if(!state.runStartedAt.run1){
+  startTimer();startRun1();
+ }else{
+  remember();
+  const now=Date.now();
+  state.runTimes.run1=now-state.runStartedAt.run1;
+  state.runStartedAt.run1=0;
+  state.run1=true;
+  if(total()===0)state.stageMark=now;
+  setStatus("Corrida inicial concluída em "+fmtSegment(state.runTimes.run1)+".","ok");
+ }
+ update();save();
+};
+$("run2Btn").onclick=()=>{
+ if(!(state.run1&&total()===600)||state.run2||state.finished)return;
+ remember();
+ if(!state.runStartedAt.run2){
+  startTimer();
+  state.runStartedAt.run2=Date.now();
+  setStatus("Cronometrando a corrida final. Toque novamente ao concluir a milha.");
+ }else{
+  state.runTimes.run2=Date.now()-state.runStartedAt.run2;
+  state.runStartedAt.run2=0;
+  state.run2=true;
+  setStatus("Corrida final concluída em "+fmtSegment(state.runTimes.run2)+".","ok");
+ }
+ update();save();
+};
+function showResults(){
+ $("result").textContent="WOD concluído em "+fmt(state.elapsed);
+ $("exerciseResults").classList.remove("hidden");
+ $("directResults").classList.toggle("hidden",partitioned());
+ $("roundResults").innerHTML=partitioned()?"<h2>TEMPO POR ROUND</h2>"+state.roundTimes.map((t,i)=>`<div class="exercise"><strong>Round ${i+1}</strong><span class="count">${fmtSegment(t)}</span></div>`).join(""):"";
+ keys.forEach(k=>$(k+"Time").textContent=state.exerciseTimes[k]===null?"Não concluído":fmtSegment(state.exerciseTimes[k]));
+ ["run1","run2"].forEach(k=>$(k+"Time").textContent=state.runTimes[k]===null?"Não registrado":fmtSegment(state.runTimes[k]));
+}
+$("finishBtn").onclick=()=>{
+ state.finished=true;state.elapsed+=Date.now()-state.startedAt;stopTimer();
+ showResults();update();save();stopCamera();
+};
+$("resetBtn").onclick=()=>{
+ if(!confirm("Zerar toda a contagem e o cronômetro?"))return;
+ stopTimer();
+ const {format,countMode}=state;
+ Object.assign(state,fresh(),{format,countMode});
+ resetFlags();
+ $("result").textContent="";$("exerciseResults").classList.add("hidden");
+ setStatus("Treino zerado.");update();save();
+};
+$("format").addEventListener("change",()=>{if(total()===0){state.format=$("format").value;state.history=[];update();save()}});
+$("exercise").addEventListener("change",resetFlags);
+
+function warnInvalidRep(k,reason){
+ if(state.finished||k!==currentExercise()||Date.now()-lastWarnAt<1500)return;
+ lastWarnAt=Date.now();
+ setStatus(`Repetição de ${names[k]} NÃO validada pela IA (${reason}). Continue o movimento para somar as próximas repetições.`,"warn");
+}
+
+function registerAutoRep(k){
+ if(state.finished||k!==currentExercise()||Date.now()-lastCandidateAt<900)return;
+ lastCandidateAt=Date.now();
+ record({[k]:1});
+}
+
+function angle(a,b,c){const r1={x:a.x-b.x,y:a.y-b.y},r2={x:c.x-b.x,y:c.y-b.y};let d=(r1.x*r2.x+r1.y*r2.y)/(Math.hypot(r1.x,r1.y)*Math.hypot(r2.x,r2.y));return Math.acos(Math.max(-1,Math.min(1,d)))*180/Math.PI}
+function visible(l){return l&&((l.visibility??1)>.55)}
+function processLandmarks(l){
+ const k=selected();
+ if(k==="squat"){
+  if(![23,24,25,26,27,28].every(i=>visible(l[i]))){
+   warnInvalidRep("squat","quadril, joelhos ou tornozelos não visíveis");
+   return;
+  }
+  const hip=(l[23].y+l[24].y)/2,knee=(l[25].y+l[26].y)/2,ankle=(l[27].y+l[28].y)/2;
+  const height=(knee-hip)/Math.max(0.01,ankle-knee); // ~1 em pé, ~0 agachado
+  if(height<0.55)flags.squatDown=true;
+  if(hip>knee+0.025)flags.squatDeep=true;
+  if(height>0.75&&flags.squatDown){
+   const deep=flags.squatDeep;
+   flags.squatDown=flags.squatDeep=false;
+   if(deep)registerAutoRep("squat");
+   else warnInvalidRep("squat","profundidade insuficiente — desça o quadril abaixo da linha dos joelhos");
+  }
+ }
+ if(k==="push"){
+  if(![11,12,13,14,15,16,23,24].every(i=>visible(l[i]))){
+   warnInvalidRep("push","ombros, cotovelos, punhos ou quadril não visíveis");
+   return;
+  }
+  const left=angle(l[11],l[13],l[15]),right=angle(l[12],l[14],l[16]),elbow=Math.min(left,right);
+  const shoulder=(l[11].y+l[12].y)/2,hip=(l[23].y+l[24].y)/2;
+  const aligned=Math.abs(hip-shoulder)<0.22;
+  if(elbow<95&&aligned)flags.pushLow=true;
+  if(flags.pushLow&&elbow>150){
+   flags.pushLow=false;
+   registerAutoRep("push");
+  }else if(!flags.pushLow&&elbow<125&&!aligned){
+   warnInvalidRep("push","alinhamento de tronco fora do padrão");
+  }else if(!flags.pushLow&&elbow<110&&elbow>=95&&aligned&&Date.now()-lastCandidateAt>1100){
+   warnInvalidRep("push","flexão parcial dos cotovelos");
+  }
+ }
+ if(k==="pull"){
+  if(![11,12,13,14,15,16,0].every(i=>visible(l[i]))){
+   warnInvalidRep("pull","braços ou rosto não visíveis");
+   return;
+  }
+  const left=angle(l[11],l[13],l[15]),right=angle(l[12],l[14],l[16]),elbow=Math.min(left,right);
+  const wrists=(l[15].y+l[16].y)/2,nose=l[0].y;
+  if(elbow<105)flags.pullBent=true;
+  if(flags.pullBent&&nose<wrists-0.015)flags.pullChin=true;
+  if(flags.pullBent&&elbow>150){
+   const chin=flags.pullChin;
+   flags.pullBent=flags.pullChin=false;
+   if(chin)registerAutoRep("pull");
+   else warnInvalidRep("pull","queixo/rosto não ultrapassou a linha das mãos");
+  }
+ }
+}
+async function initPose(){
+ if(pose)return;
+ setStatus("Carregando modelo de pose...");
+ const {PoseLandmarker,FilesetResolver}=await import("https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14");
+ const vision=await FilesetResolver.forVisionTasks("https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14/wasm");
+ pose=await PoseLandmarker.createFromOptions(vision,{baseOptions:{modelAssetPath:"https://storage.googleapis.com/mediapipe-models/pose_landmarker/pose_landmarker_lite/float16/1/pose_landmarker_lite.task",delegate:"GPU"},runningMode:"VIDEO",numPoses:1});
+}
+async function startCamera(){
+ try{
+  await initPose();
+  stream=await navigator.mediaDevices.getUserMedia({audio:false,video:{facingMode:$("cameraFacing").value,width:{ideal:1280},height:{ideal:720}}});
+  $("video").srcObject=stream;await $("video").play();$("cameraPlaceholder").classList.add("hidden");detecting=true;resetFlags();startTimer();$("cameraBtn").textContent="DESLIGAR CÂMERA";setStatus("Câmera ativa. Contagem automática iniciada.","ok");
+  requestAnimationFrame(loop);
+ }catch(e){setStatus("Não foi possível iniciar a câmera/modelo: "+e.message+". Verifique a permissão e abra o site por HTTPS ou localhost.","warn")}
+}
+function loop(){
+ if(!detecting)return;
+ const v=$("video");
+ if(v.readyState>=2&&v.currentTime!==lastVideoTime&&!poseBusy){
+  lastVideoTime=v.currentTime;poseBusy=true;
+  try{const res=pose.detectForVideo(v,performance.now());if(res.landmarks?.[0])processLandmarks(res.landmarks[0]);drawPose(res.landmarks?.[0])}catch(e){}
+  poseBusy=false;
+ }
+ requestAnimationFrame(loop);
+}
+function drawPose(l){
+ const c=$("overlay"),v=$("video"),ctx=c.getContext("2d");c.width=v.videoWidth||640;c.height=v.videoHeight||480;ctx.clearRect(0,0,c.width,c.height);
+ if(!l)return;
+ const links=[[11,13],[13,15],[12,14],[14,16],[11,12],[11,23],[12,24],[23,24],[23,25],[25,27],[24,26],[26,28]];
+ ctx.strokeStyle="#b5f36b";ctx.lineWidth=4;
+ links.forEach(([a,b])=>{if(visible(l[a])&&visible(l[b])){ctx.beginPath();ctx.moveTo(l[a].x*c.width,l[a].y*c.height);ctx.lineTo(l[b].x*c.width,l[b].y*c.height);ctx.stroke()}});
+ l.forEach(p=>{if(visible(p)){ctx.fillStyle="#fff";ctx.beginPath();ctx.arc(p.x*c.width,p.y*c.height,4,0,Math.PI*2);ctx.fill()}});
+}
+function stopCamera(){detecting=false;if(stream){stream.getTracks().forEach(t=>t.stop());stream=null}$("video").srcObject=null;$("cameraPlaceholder").classList.remove("hidden");$("cameraBtn").textContent="ATIVAR CÂMERA"}
+function applyCountMode(){
+ state.countMode=$("countMode").value;save();
+ const aiMode=state.countMode==="assistido";
+ $("visionPanel").classList.toggle("hidden",!aiMode);
+ $("cameraConfig").classList.toggle("hidden",!aiMode);
+ if(!aiMode){
+  if(detecting||stream)stopCamera();
+  setStatus("Modo manual: registre pelos botões.");
+ }else{
+  setStatus("Modo IA selecionado. Ative a câmera para contagem automática.");
+ }
+}
+$("countMode").addEventListener("change",applyCountMode);
+$("cameraBtn").onclick=()=>detecting?stopCamera():startCamera();
+function restore(){
+ try{
+  const saved=JSON.parse(localStorage.getItem(KEY));
+  if(saved&&saved.version===2)Object.assign(state,saved);
+ }catch(e){}
+}
+restore();
+$("countMode").value=state.countMode;
+applyCountMode();
+if(state.finished)showResults();
+else if(state.started){startTimer();setStatus("Treino recuperado. O cronômetro continuou contando.","ok")}
+$("wakeBtn").onclick=async()=>{
+ try{if(!("wakeLock"in navigator)){alert("Este navegador não oferece suporte ao bloqueio de tela ativa.");return}
+ if(wakeLock){await wakeLock.release();wakeLock=null;$("screenStatus").textContent="TELA ATIVA: NÃO";$("wakeBtn").textContent="MANTER TELA LIGADA"}
+ else{wakeLock=await navigator.wakeLock.request("screen");$("screenStatus").textContent="TELA ATIVA: SIM";$("wakeBtn").textContent="LIBERAR TELA ATIVA";wakeLock.addEventListener("release",()=>{$("screenStatus").textContent="TELA ATIVA: NÃO";$("wakeBtn").textContent="MANTER TELA LIGADA";wakeLock=null})}
+ }catch(e){alert("Não foi possível manter a tela ligada: "+e.message)}
+};
+document.addEventListener("visibilitychange",async()=>{if(document.visibilityState==="visible"&&state.started&&!state.finished&&"wakeLock"in navigator&&!wakeLock){try{wakeLock=await navigator.wakeLock.request("screen");$("screenStatus").textContent="TELA ATIVA: SIM"}catch(e){}}});
+update();
+</script>
+</body>
+</html>
